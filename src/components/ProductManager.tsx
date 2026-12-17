@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useProductStore } from '../utils/useProductStore';
 import { X, Plus, Trash2, Edit2, Save, Package, Search, Check } from 'lucide-react';
 import type { Product } from '../types';
@@ -24,6 +24,24 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
     taxRate: 18,
   });
 
+  const handleClose = () => {
+    setFormData({ description: '', hsnCode: '', rate: 0, unit: 'PCS', taxRate: 18 });
+    setIsAdding(false);
+    setEditingId(null);
+    setConfirmDeleteId(null);
+    setSearch('');
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return products;
@@ -45,10 +63,17 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleaned = {
+      ...formData,
+      description: formData.description.trim(),
+      hsnCode: formData.hsnCode.trim(),
+      rate: Math.max(0, formData.rate),
+    };
+    if (!cleaned.description) return;
     if (editingId) {
-      updateProduct(editingId, formData);
+      updateProduct(editingId, cleaned);
     } else {
-      addProduct(formData);
+      addProduct(cleaned);
     }
     resetForm();
   };
@@ -68,15 +93,20 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
   const handleSelect = (product: Product) => {
     if (onSelect) {
       onSelect(product);
-      onClose();
+      handleClose();
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 print:hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product Catalog"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 print:hidden"
+    >
       <div
         className="absolute inset-0 bg-[#16132b]/35 backdrop-blur-xs"
-        onClick={onClose}
+        onClick={handleClose}
       />
 
       <div className="relative bg-white border border-[#e5e0f4] w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden z-10">
@@ -101,7 +131,7 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
           </div>
 
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 rounded-lg border border-[#e5e0f4] bg-white text-[#4c4668] hover:bg-[#f5f3ff] hover:text-[#5b21b6] cursor-pointer transition-colors"
             aria-label="Close product catalog"
           >

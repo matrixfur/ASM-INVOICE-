@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { SavedInvoice } from '../utils/useInvoiceStore';
 import { X, FileText, Trash2, RotateCcw, Search } from 'lucide-react';
 import type { InvoiceData } from '../types';
@@ -21,6 +21,21 @@ export const InvoiceHistory: React.FC<InvoiceHistoryProps> = ({
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const handleClose = () => {
+    setQuery('');
+    setConfirmDeleteId(null);
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return savedInvoices;
@@ -37,14 +52,19 @@ export const InvoiceHistory: React.FC<InvoiceHistoryProps> = ({
 
   const handleLoad = (invoice: SavedInvoice) => {
     onLoad(invoice.data);
-    onClose();
+    handleClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end print:hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Saved Bills"
+      className="fixed inset-0 z-50 flex items-center justify-end print:hidden"
+    >
       <div
         className="absolute inset-0 bg-[#16132b]/35 backdrop-blur-xs"
-        onClick={onClose}
+        onClick={handleClose}
       />
 
       <div className="relative w-full max-w-md h-full flex flex-col bg-white border-l border-[#e5e0f4] shadow-2xl z-10">
@@ -66,7 +86,7 @@ export const InvoiceHistory: React.FC<InvoiceHistoryProps> = ({
             </div>
 
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="p-2 rounded-lg border border-[#e5e0f4] bg-white text-[#4c4668] hover:bg-[#f5f3ff] hover:text-[#5b21b6] cursor-pointer transition-colors"
               aria-label="Close saved bills"
             >

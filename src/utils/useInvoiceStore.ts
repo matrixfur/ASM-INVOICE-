@@ -43,7 +43,7 @@ export const useInvoiceStore = () => {
     window.dispatchEvent(new Event(SYNC_EVENT));
   };
 
-  const saveInvoice = (data: InvoiceData) => {
+  const saveInvoice = (data: InvoiceData, taxType: 'local' | 'igst' = 'local') => {
     const totalAmount = data.items.reduce((sum, item) => {
       const amount = item.qty * item.rate;
       const tax = amount * (item.taxRate / 100);
@@ -56,7 +56,7 @@ export const useInvoiceStore = () => {
       date: data.details.date || new Date().toISOString().split('T')[0],
       amount: Math.round(totalAmount),
       savedAt: Date.now(),
-      data,
+      data: { ...data, taxType },
     };
 
     const updated = [newInvoice, ...savedInvoices];

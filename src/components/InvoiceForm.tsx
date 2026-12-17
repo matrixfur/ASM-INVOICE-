@@ -26,6 +26,11 @@ interface InvoiceFormProps {
   taxType: 'local' | 'igst';
 }
 
+const createId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
 export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxType }) => {
   const [isProductManagerOpen, setIsProductManagerOpen] = useState(false);
   const [showSenderEditor, setShowSenderEditor] = useState(false);
@@ -45,7 +50,9 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
 
   const handleItemChange = (index: number, field: keyof InvoiceItem, value: string | number) => {
     const newItems = [...data.items];
-    newItems[index] = { ...newItems[index], [field]: value };
+    const safeValue =
+      typeof value === 'number' ? (Number.isFinite(value) ? Math.max(0, value) : 0) : value;
+    newItems[index] = { ...newItems[index], [field]: safeValue };
     onChange({ ...data, items: newItems });
   };
 
@@ -68,7 +75,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
 
   const addItem = () => {
     const newItem: InvoiceItem = {
-      id: Date.now().toString(),
+      id: createId(),
       description: '',
       hsnCode: '',
       qty: 1,
@@ -86,7 +93,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
 
   const handleProductSelectFromManager = (product: Product) => {
     const newItem: InvoiceItem = {
-      id: Date.now().toString(),
+      id: createId(),
       description: product.description,
       hsnCode: product.hsnCode,
       qty: 1,
@@ -232,8 +239,8 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
           <h3 className="section-label">Bill &amp; Dispatch Details</h3>
         </div>
 
-        {/* Core Bill Metadata */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* Core Bill Metadata — 2 cols in split view so inputs & labels never clip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3.5">
           <div>
             <label className="field-label">
               Bill No <span className="text-red-500">*</span>
@@ -284,7 +291,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
             <Truck size={13} className="text-[#7c3aed]" />
             <span>Transport &amp; Order References (Optional)</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3.5">
             <div>
               <label className="field-label">P.O. Number</label>
               <input
@@ -414,226 +421,124 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
             </div>
           </div>
         ) : (
-          <>
-            {/* Desktop / Tablet Table */}
-            <div className="hidden md:block overflow-x-auto rounded-xl border border-[#e5e0f4]">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead className="bg-[#f5f3ff] text-[11px] font-bold uppercase tracking-wider text-[#5b21b6] border-b border-[#e5e0f4]">
-                  <tr>
-                    <th className="py-2.5 px-3">Description</th>
-                    <th className="py-2.5 px-2 w-24">HSN</th>
-                    <th className="py-2.5 px-2 w-20 text-right">Qty</th>
-                    <th className="py-2.5 px-2 w-20">Unit</th>
-                    <th className="py-2.5 px-2 w-24 text-right">Rate</th>
-                    <th className="py-2.5 px-2 w-20 text-center">Tax%</th>
-                    <th className="py-2.5 px-3 w-28 text-right">Total</th>
-                    <th className="py-2.5 px-2 w-10"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f1edf9]">
-                  {data.items.map((item, index) => {
-                    const amount = calculateItemAmount(item);
-                    const lineTotal = amount + amount * (item.taxRate / 100);
-                    return (
-                      <tr key={item.id} className="hover:bg-[#faf9fe]/70 transition-colors">
-                        <td className="p-1.5">
-                          <input
-                            list={`products-list-${index}`}
-                            className="input-cell"
-                            value={item.description}
-                            onChange={(e) => handleProductSelect(index, e.target.value)}
-                            placeholder="Type or select item..."
-                          />
-                          <datalist id={`products-list-${index}`}>
-                            {products.map((p) => (
-                              <option key={p.id} value={p.description} />
-                            ))}
-                          </datalist>
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            className="input-cell text-center"
-                            placeholder="HSN"
-                            value={item.hsnCode}
-                            onChange={(e) => handleItemChange(index, 'hsnCode', e.target.value)}
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            className="input-cell text-right tabular-nums"
-                            value={item.qty}
-                            onChange={(e) =>
-                              handleItemChange(index, 'qty', parseFloat(e.target.value) || 0)
-                            }
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            className="input-cell text-center uppercase"
-                            placeholder="PCS"
-                            value={item.unit}
-                            onChange={(e) => handleItemChange(index, 'unit', e.target.value)}
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            className="input-cell text-right tabular-nums"
-                            value={item.rate}
-                            onChange={(e) =>
-                              handleItemChange(index, 'rate', parseFloat(e.target.value) || 0)
-                            }
-                          />
-                        </td>
-                        <td className="p-1.5">
-                          <input
-                            type="number"
-                            step="0.5"
-                            min="0"
-                            className="input-cell text-center tabular-nums"
-                            value={item.taxRate}
-                            onChange={(e) =>
-                              handleItemChange(index, 'taxRate', parseFloat(e.target.value) || 0)
-                            }
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-right font-semibold text-[#16132b] tabular-nums text-[13px]">
-                          ₹{lineTotal.toFixed(2)}
-                        </td>
-                        <td className="p-1.5 text-center">
-                          <button
-                            type="button"
-                            onClick={() => removeItem(index)}
-                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 hover:text-red-700 cursor-pointer bg-transparent border-0 transition-colors"
-                            aria-label="Remove item"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Stacked Item Cards */}
-            <div className="md:hidden space-y-3">
-              {data.items.map((item, index) => {
-                const amount = calculateItemAmount(item);
-                const lineTotal = amount + amount * (item.taxRate / 100);
-                return (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-[#e5e0f4] bg-[#faf9fe] p-3.5 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6d28d9]">
-                        Item #{index + 1}
+          <div className="space-y-3">
+            {data.items.map((item, index) => {
+              const amount = calculateItemAmount(item);
+              const lineTotal = amount + amount * (item.taxRate / 100);
+              const listId = `products-list-${item.id}`;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#e5e0f4] bg-[#faf9fe] p-3.5 space-y-3 hover:border-[#c4b5fd] transition-colors"
+                >
+                  {/* Item Header */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6d28d9]">
+                      <span className="w-5 h-5 rounded-md bg-[#ede9fe] text-[#5b21b6] inline-flex items-center justify-center text-[10px]">
+                        {index + 1}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#5b21b6] tabular-nums">
-                          ₹{lineTotal.toFixed(2)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeItem(index)}
-                          className="p-1 rounded-md text-red-600 hover:bg-red-50 bg-transparent border-0 cursor-pointer"
-                          aria-label="Remove item"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
+                      Item
+                    </span>
 
-                    <div>
-                      <label className="field-label">Description</label>
-                      <input
-                        list={`products-list-mob-${index}`}
-                        className="input-field"
-                        placeholder="Type or select item..."
-                        value={item.description}
-                        onChange={(e) => handleProductSelect(index, e.target.value)}
-                      />
-                      <datalist id={`products-list-mob-${index}`}>
-                        {products.map((p) => (
-                          <option key={p.id} value={p.description} />
-                        ))}
-                      </datalist>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <label className="field-label">Qty</label>
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          className="input-field text-right"
-                          value={item.qty}
-                          onChange={(e) =>
-                            handleItemChange(index, 'qty', parseFloat(e.target.value) || 0)
-                          }
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Unit</label>
-                        <input
-                          className="input-field uppercase"
-                          placeholder="PCS"
-                          value={item.unit}
-                          onChange={(e) => handleItemChange(index, 'unit', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">Rate (₹)</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          className="input-field text-right"
-                          value={item.rate}
-                          onChange={(e) =>
-                            handleItemChange(index, 'rate', parseFloat(e.target.value) || 0)
-                          }
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="field-label">HSN Code</label>
-                        <input
-                          className="input-field"
-                          placeholder="HSN"
-                          value={item.hsnCode}
-                          onChange={(e) => handleItemChange(index, 'hsnCode', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label">GST %</label>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min="0"
-                          className="input-field text-right"
-                          value={item.taxRate}
-                          onChange={(e) =>
-                            handleItemChange(index, 'taxRate', parseFloat(e.target.value) || 0)
-                          }
-                        />
-                      </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e5e0f4] text-xs font-bold text-[#5b21b6] tabular-nums">
+                        Total: ₹{lineTotal.toFixed(2)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeItem(index)}
+                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 bg-white border border-[#f1edf9] cursor-pointer transition-colors"
+                        aria-label={`Remove item ${index + 1}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </>
+
+                  {/* Description */}
+                  <div>
+                    <label className="field-label">Item Description</label>
+                    <input
+                      list={listId}
+                      className="input-field"
+                      placeholder="Type item name or choose from saved products..."
+                      value={item.description}
+                      onChange={(e) => handleProductSelect(index, e.target.value)}
+                    />
+                    <datalist id={listId}>
+                      {products.map((p) => (
+                        <option key={p.id} value={p.description} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  {/* Numeric & Unit Grid — spacious on both mobile and desktop split view */}
+                  <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5">
+                    <div className="sm:col-span-3">
+                      <label className="field-label">HSN Code</label>
+                      <input
+                        className="input-field"
+                        placeholder="e.g. 9403"
+                        value={item.hsnCode}
+                        onChange={(e) => handleItemChange(index, 'hsnCode', e.target.value)}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="field-label">Qty</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        className="input-field text-right tabular-nums"
+                        value={item.qty}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          handleItemChange(index, 'qty', parseFloat(e.target.value) || 0)
+                        }
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="field-label">Unit</label>
+                      <input
+                        className="input-field uppercase text-center"
+                        placeholder="PCS"
+                        value={item.unit}
+                        onChange={(e) => handleItemChange(index, 'unit', e.target.value)}
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="field-label">Rate (₹)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="input-field text-right tabular-nums"
+                        value={item.rate}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          handleItemChange(index, 'rate', parseFloat(e.target.value) || 0)
+                        }
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-2">
+                      <label className="field-label">GST %</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        className="input-field text-right tabular-nums"
+                        value={item.taxRate}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          handleItemChange(index, 'taxRate', parseFloat(e.target.value) || 0)
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
 
         {/* Live Tax & Total Summary */}

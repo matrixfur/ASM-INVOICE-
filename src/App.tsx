@@ -316,7 +316,7 @@ function App() {
   };
 
   const handleSave = () => {
-    saveInvoice(data);
+    saveInvoice(data, taxType);
     setToast({
       type: 'success',
       title: `Invoice ${data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''}saved to Saved Bills.`,
@@ -325,6 +325,9 @@ function App() {
 
   const handleLoadInvoice = (loaded: InvoiceData) => {
     setData(loaded);
+    if (loaded.taxType === 'local' || loaded.taxType === 'igst') {
+      setTaxType(loaded.taxType);
+    }
     const matchesTraders = loaded.sender.gstin === BUSINESS_PROFILES.traders.gstin;
     setActiveProfile(matchesTraders ? 'traders' : 'interiors');
     setCurrentView('create');
@@ -380,9 +383,14 @@ function App() {
       <main className="flex-1 flex flex-col min-w-0 min-h-screen print:h-auto print:overflow-visible">
         {/* Global Toast / Validation Notification */}
         {toast && (
-          <div className="fixed top-4 right-4 z-50 max-w-sm w-[calc(100%-2rem)] sm:w-auto print:hidden animate-fade-in-down">
+          <div
+            className={`fixed right-4 z-50 max-w-sm w-[calc(100%-2rem)] sm:w-auto print:hidden animate-fade-in-up ${
+              currentView === 'welcome' ? 'bottom-20 lg:bottom-5' : 'bottom-5'
+            }`}
+          >
             <div
-              className={`rounded-xl border p-3.5 shadow-lg flex items-start gap-3 ${
+              role="status"
+              className={`rounded-xl border p-3.5 shadow-xl flex items-start gap-3 ${
                 toast.type === 'error'
                   ? 'bg-white border-red-200 text-red-900'
                   : 'bg-white border-[#ddd6fe] text-[#16132b]'
@@ -630,8 +638,9 @@ function App() {
                 )}
               </div>
 
-              {/* Print Sheet */}
+              {/* Print Sheets — Original + Copy */}
               <div className="hidden print:block">
+                <InvoicePreview data={data} label="(ORIGINAL)" taxType={taxType} />
                 <InvoicePreview data={data} label="(COPY)" taxType={taxType} />
               </div>
             </div>

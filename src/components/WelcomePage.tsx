@@ -72,18 +72,18 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
               </h1>
               <p className="text-[13.5px] text-[#4c4668] mt-0.5">{activeBiz.subtitle}</p>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-[#766f94]">
-                <span>
-                  <strong className="text-[#4c4668] font-semibold">GSTIN:</strong>{' '}
+              <div className="flex flex-wrap items-center gap-2 mt-3 text-xs text-[#4c4668]">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f5f3ff] border border-[#e5e0f4]">
+                  <strong className="font-semibold text-[#766f94]">GSTIN:</strong>
                   <span className="font-mono font-semibold text-[#5b21b6]">{activeBiz.gstin}</span>
                 </span>
-                <span>•</span>
-                <span>{activeBiz.location}, Coimbatore</span>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#faf9fe] border border-[#ece8f7]">
+                  {activeBiz.location}, Coimbatore
+                </span>
                 {activeBiz.phone && (
-                  <>
-                    <span className="hidden sm:inline">•</span>
-                    <span>Ph: {activeBiz.phone}</span>
-                  </>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#faf9fe] border border-[#ece8f7]">
+                    Ph: {activeBiz.phone}
+                  </span>
                 )}
               </div>
             </div>
@@ -117,8 +117,11 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
                       <div className="text-[13.5px] font-bold text-[#16132b] truncate">
                         {biz.name}
                       </div>
-                      <div className="text-[11.5px] text-[#766f94] truncate">
-                        {biz.location} · {biz.gstin}
+                      <div className="text-[11.5px] text-[#766f94]">
+                        {biz.location}
+                      </div>
+                      <div className="text-[10.5px] font-mono text-[#6d28d9] mt-0.5">
+                        {biz.gstin}
                       </div>
                     </div>
                     {isActive && (

@@ -1,4 +1,3 @@
-
 import React from 'react';
 import type { InvoiceData } from '../types';
 import {
@@ -15,6 +14,12 @@ interface InvoicePreviewProps {
     taxType?: 'local' | 'igst';
 }
 
+interface TaxSlabRow {
+    taxRate: number;
+    taxableValue: number;
+    taxAmount: number;
+}
+
 export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
     data,
     label = '(ORIGINAL)',
@@ -27,13 +32,34 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
     const finalAmount = Math.round(totalAmount);
 
     const isLocal = taxType === 'local';
-    const cgst = isLocal ? totalTax / 2 : 0;
-    const sgst = isLocal ? totalTax / 2 : 0;
-    const igst = !isLocal ? totalTax : 0;
     const totalQty = data.items.reduce(
         (sum, item) => sum + item.qty,
         0
     );
+
+    const taxSlabs: TaxSlabRow[] = React.useMemo(() => {
+        if (data.items.length === 0) {
+            return [{ taxRate: 18, taxableValue: 0, taxAmount: 0 }];
+        }
+        const map = new Map<number, TaxSlabRow>();
+        for (const item of data.items) {
+            const amount = calculateItemAmount(item);
+            const rate = Number.isFinite(item.taxRate) ? item.taxRate : 0;
+            const tax = amount * (rate / 100);
+            const existing = map.get(rate);
+            if (existing) {
+                existing.taxableValue += amount;
+                existing.taxAmount += tax;
+            } else {
+                map.set(rate, {
+                    taxRate: rate,
+                    taxableValue: amount,
+                    taxAmount: tax,
+                });
+            }
+        }
+        return Array.from(map.values()).sort((a, b) => a.taxRate - b.taxRate);
+    }, [data.items]);
 
     return (
         <div className="invoice-a4">
@@ -77,6 +103,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
                     </div>
                     <div className="invoice-meta-right">
                         Date: {data.details.date}
+                        {data.details.time ? ` (${data.details.time})` : ''}
                     </div>
                 </div>
 
@@ -127,6 +154,12 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
                                     : ''}
                             </b>
                         </div>
+                        {data.details.freight ? (
+                            <div>
+                                <span>Freight</span>
+                                <b>: {data.details.freight}</b>
+                            </div>
+                        ) : null}
                     </div>
                 </div>
 
@@ -224,36 +257,63 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
                             <div className="t-amt">AMT</div>
                         </div>
 
-                        <div className="invoice-tax-row">
-                            <div className="t-val">
-                                {subTotal.toFixed(2)}
-                            </div>
+                        {taxSlabs.map((slab) => {
+                            const halfRate = slab.taxRate / 2;
+                            const halfTax = slab.taxAmount / 2;
+                            return (
+                                <div key={slab.taxRate} className="invoice-tax-row">
+                                    <div className="t-val">
+                                        {slab.taxableValue.toFixed(2)}
+                                    </div>
 
-                            {isLocal ? (
-                                <>
-                                    <div className="t-pct">9.00</div>
-                                    <div className="t-amt">
-                                        {cgst.toFixed(2)}
-                                    </div>
-                                    <div className="t-pct">9.00</div>
-                                    <div className="t-amt">
-                                        {sgst.toFixed(2)}
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div className="t-pct-wide">18.00</div>
-                                    <div className="t-amt-wide">
-                                        {igst.toFixed(2)}
-                                    </div>
-                                </>
-                            )}
+                                    {isLocal ? (
+                                        <>
+                                            <div className="t-pct">{halfRate.toFixed(2)}</div>
+                                            <div className="t-amt">
+                                                {halfTax.toFixed(2)}
+                                            </div>
+                                            <div className="t-pct">{halfRate.toFixed(2)}</div>
+                                            <div className="t-amt">
+                                                {halfTax.toFixed(2)}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="t-pct-wide">{slab.taxRate.toFixed(2)}</div>
+                                            <div className="t-amt-wide">
+                                                {slab.taxAmount.toFixed(2)}
+                                            </div>
+                                        </>
+                                    )}
 
-                            <div className="t-pct">18.00</div>
-                            <div className="t-amt">
-                                {totalTax.toFixed(2)}
+                                    <div className="t-pct">{slab.taxRate.toFixed(2)}</div>
+                                    <div className="t-amt">
+                                        {slab.taxAmount.toFixed(2)}
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        {taxSlabs.length > 1 && (
+                            <div className="invoice-tax-row" style={{ fontWeight: 700, borderTop: '1px solid #000' }}>
+                                <div className="t-val">{subTotal.toFixed(2)}</div>
+                                {isLocal ? (
+                                    <>
+                                        <div className="t-pct">-</div>
+                                        <div className="t-amt">{(totalTax / 2).toFixed(2)}</div>
+                                        <div className="t-pct">-</div>
+                                        <div className="t-amt">{(totalTax / 2).toFixed(2)}</div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="t-pct-wide">-</div>
+                                        <div className="t-amt-wide">{totalTax.toFixed(2)}</div>
+                                    </>
+                                )}
+                                <div className="t-pct">Total</div>
+                                <div className="t-amt">{totalTax.toFixed(2)}</div>
                             </div>
-                        </div>
+                        )}
                     </div>
 
                     <div className="invoice-words-net">

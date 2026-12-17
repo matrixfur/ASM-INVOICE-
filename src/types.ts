@@ -38,6 +38,7 @@ export interface InvoiceData {
     receiver: InvoiceParty;
     details: InvoiceDetails;
     items: InvoiceItem[];
+    taxType?: 'local' | 'igst';
 }
 
 export interface Product {
