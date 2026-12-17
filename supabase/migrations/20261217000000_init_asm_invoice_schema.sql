@@ -1,4 +1,4 @@
--- ASM Invoice Supabase Schema (Postgres 17 + RLS)
+-- ASM Invoice Supabase Schema (Postgres 17 + RLS) — Idempotent
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -67,17 +67,62 @@ alter table public.business_profiles enable row level security;
 alter table public.products enable row level security;
 alter table public.invoices enable row level security;
 
-create policy "business_profiles_select_own" on public.business_profiles for select to authenticated using ((select auth.uid()) = user_id);
-create policy "business_profiles_insert_own" on public.business_profiles for insert to authenticated with check ((select auth.uid()) = user_id);
-create policy "business_profiles_update_own" on public.business_profiles for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-create policy "business_profiles_delete_own" on public.business_profiles for delete to authenticated using ((select auth.uid()) = user_id);
+do $$
+begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_business_profiles_updated_at') then
+    create trigger trg_business_profiles_updated_at
+      before update on public.business_profiles
+      for each row execute function public.set_updated_at();
+  end if;
 
-create policy "products_select_own" on public.products for select to authenticated using ((select auth.uid()) = user_id);
-create policy "products_insert_own" on public.products for insert to authenticated with check ((select auth.uid()) = user_id);
-create policy "products_update_own" on public.products for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-create policy "products_delete_own" on public.products for delete to authenticated using ((select auth.uid()) = user_id);
+  if not exists (select 1 from pg_trigger where tgname = 'trg_products_updated_at') then
+    create trigger trg_products_updated_at
+      before update on public.products
+      for each row execute function public.set_updated_at();
+  end if;
 
-create policy "invoices_select_own" on public.invoices for select to authenticated using ((select auth.uid()) = user_id);
-create policy "invoices_insert_own" on public.invoices for insert to authenticated with check ((select auth.uid()) = user_id);
-create policy "invoices_update_own" on public.invoices for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-create policy "invoices_delete_own" on public.invoices for delete to authenticated using ((select auth.uid()) = user_id);
+  if not exists (select 1 from pg_trigger where tgname = 'trg_invoices_updated_at') then
+    create trigger trg_invoices_updated_at
+      before update on public.invoices
+      for each row execute function public.set_updated_at();
+  end if;
+
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'business_profiles' and policyname = 'business_profiles_select_own') then
+    create policy "business_profiles_select_own" on public.business_profiles for select to authenticated using ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'business_profiles' and policyname = 'business_profiles_insert_own') then
+    create policy "business_profiles_insert_own" on public.business_profiles for insert to authenticated with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'business_profiles' and policyname = 'business_profiles_update_own') then
+    create policy "business_profiles_update_own" on public.business_profiles for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'business_profiles' and policyname = 'business_profiles_delete_own') then
+    create policy "business_profiles_delete_own" on public.business_profiles for delete to authenticated using ((select auth.uid()) = user_id);
+  end if;
+
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'products' and policyname = 'products_select_own') then
+    create policy "products_select_own" on public.products for select to authenticated using ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'products' and policyname = 'products_insert_own') then
+    create policy "products_insert_own" on public.products for insert to authenticated with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'products' and policyname = 'products_update_own') then
+    create policy "products_update_own" on public.products for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'products' and policyname = 'products_delete_own') then
+    create policy "products_delete_own" on public.products for delete to authenticated using ((select auth.uid()) = user_id);
+  end if;
+
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invoices' and policyname = 'invoices_select_own') then
+    create policy "invoices_select_own" on public.invoices for select to authenticated using ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invoices' and policyname = 'invoices_insert_own') then
+    create policy "invoices_insert_own" on public.invoices for insert to authenticated with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invoices' and policyname = 'invoices_update_own') then
+    create policy "invoices_update_own" on public.invoices for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invoices' and policyname = 'invoices_delete_own') then
+    create policy "invoices_delete_own" on public.invoices for delete to authenticated using ((select auth.uid()) = user_id);
+  end if;
+end $$;
