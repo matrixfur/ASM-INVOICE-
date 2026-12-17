@@ -1,133 +1,189 @@
-import React from 'react';
-import { useInvoiceStore, type SavedInvoice } from '../utils/useInvoiceStore';
-import { X, FileText, Trash2, RotateCcw } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import type { SavedInvoice } from '../utils/useInvoiceStore';
+import { X, FileText, Trash2, RotateCcw, Search } from 'lucide-react';
 import type { InvoiceData } from '../types';
 
 interface InvoiceHistoryProps {
-    isOpen: boolean;
-    onClose: () => void;
-    onLoad: (data: InvoiceData) => void;
+  isOpen: boolean;
+  onClose: () => void;
+  onLoad: (data: InvoiceData) => void;
+  savedInvoices: SavedInvoice[];
+  onDelete: (id: string) => void;
 }
 
-export const InvoiceHistory: React.FC<InvoiceHistoryProps> = ({ isOpen, onClose, onLoad }) => {
-    const { savedInvoices, deleteInvoice } = useInvoiceStore();
+export const InvoiceHistory: React.FC<InvoiceHistoryProps> = ({
+  isOpen,
+  onClose,
+  onLoad,
+  savedInvoices,
+  onDelete,
+}) => {
+  const [query, setQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-    if (!isOpen) return null;
-
-    const handleLoad = (invoice: SavedInvoice) => {
-        if (confirm('Load this invoice? Unsaved changes in the current editor will be lost.')) {
-            onLoad(invoice.data);
-            onClose();
-        }
-    };
-
-    const handleDelete = (id: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (confirm('Are you sure you want to delete this saved invoice?')) {
-            deleteInvoice(id);
-        }
-    };
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-end print:hidden"
-            style={{ background: '#1e1b4b30', backdropFilter: 'blur(6px)' }}>
-
-            <div className="w-full max-w-md h-full flex flex-col"
-                style={{ background: '#ffffff', borderLeft: '1px solid #ede9fe', boxShadow: '-8px 0 40px #7c3aed15' }}>
-
-                {/* Header */}
-                <div className="p-5 flex justify-between items-center"
-                    style={{ borderBottom: '1px solid #ede9fe', background: 'linear-gradient(135deg,#f5f3ff,#ffffff)' }}>
-                    <div>
-                        <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'Outfit, sans-serif' }}>
-                            <div style={{ padding: '6px', background: 'linear-gradient(135deg,#7c3aed,#a855f7)', borderRadius: '8px', display: 'flex' }}>
-                                <FileText size={16} style={{ color: '#fff' }} />
-                            </div>
-                            Saved Bills
-                        </h2>
-                        <p style={{ fontSize: '12px', color: '#a78bfa', marginTop: '2px' }}>
-                            {savedInvoices.length} invoice{savedInvoices.length !== 1 ? 's' : ''} saved
-                        </p>
-                    </div>
-                    <button onClick={onClose}
-                        style={{
-                            padding: '8px', borderRadius: '8px', border: '1px solid #ede9fe',
-                            background: '#ffffff', cursor: 'pointer', color: '#6b7280',
-                            display: 'flex', transition: 'all 0.18s'
-                        }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#f5f3ff'; (e.currentTarget as HTMLElement).style.color = '#5b21b6'; }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#ffffff'; (e.currentTarget as HTMLElement).style.color = '#6b7280'; }}>
-                        <X size={20} />
-                    </button>
-                </div>
-
-                {/* List */}
-                <div className="flex-1 overflow-auto p-4 space-y-3"
-                    style={{ background: '#faf9ff' }}>
-
-                    {savedInvoices.length === 0 && (
-                        <div className="flex flex-col items-center justify-center h-48 gap-3">
-                            <div style={{ padding: '16px', background: '#f5f3ff', borderRadius: '50%' }}>
-                                <FileText size={32} style={{ color: '#c4b5fd' }} />
-                            </div>
-                            <p style={{ color: '#a78bfa', fontSize: '14px', fontWeight: 500 }}>No saved invoices yet</p>
-                            <p style={{ color: '#d8b4fe', fontSize: '12px' }}>Create and save a bill to see it here</p>
-                        </div>
-                    )}
-
-                    {savedInvoices.map(invoice => (
-                        <div key={invoice.id}
-                            style={{
-                                background: '#ffffff', border: '1px solid #ede9fe',
-                                borderRadius: '12px', padding: '14px', transition: 'all 0.18s',
-                            }}
-                            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = '#c4b5fd'; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 18px #7c3aed12'; }}
-                            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = '#ede9fe'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
-                        >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                <div>
-                                    <div style={{ fontSize: '14px', fontWeight: 600, color: '#1e1b4b' }}>{invoice.name}</div>
-                                    <div style={{ fontSize: '11px', color: '#a78bfa', marginTop: '3px' }}>
-                                        Saved: {new Date(invoice.savedAt).toLocaleString()}
-                                    </div>
-                                </div>
-                                <div style={{ textAlign: 'right' }}>
-                                    <div style={{ fontSize: '16px', fontWeight: 700, color: '#5b21b6' }}>₹{invoice.amount.toLocaleString('en-IN')}</div>
-                                    <div style={{ fontSize: '11px', color: '#a78bfa', marginTop: '2px' }}>Date: {invoice.date}</div>
-                                </div>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '8px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #f3f0ff' }}>
-                                <button
-                                    onClick={() => handleLoad(invoice)}
-                                    style={{
-                                        flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                        padding: '7px', fontSize: '12px', fontWeight: 600, borderRadius: '8px', cursor: 'pointer',
-                                        background: 'linear-gradient(135deg,#f5f3ff,#ede9fe)',
-                                        color: '#5b21b6', border: '1px solid #c4b5fd', transition: 'all 0.18s'
-                                    }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'linear-gradient(135deg,#7c3aed,#a855f7)'; (e.currentTarget as HTMLElement).style.color = '#fff'; }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'linear-gradient(135deg,#f5f3ff,#ede9fe)'; (e.currentTarget as HTMLElement).style.color = '#5b21b6'; }}
-                                >
-                                    <RotateCcw size={13} /> Load Invoice
-                                </button>
-                                <button
-                                    onClick={(e) => handleDelete(invoice.id, e)}
-                                    style={{
-                                        padding: '7px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        borderRadius: '8px', cursor: 'pointer', transition: 'all 0.18s',
-                                        background: '#fff5f5', color: '#dc2626', border: '1px solid #fecaca'
-                                    }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#fee2e2'; }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#fff5f5'; }}
-                                >
-                                    <Trash2 size={13} />
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return savedInvoices;
+    return savedInvoices.filter(
+      (inv) =>
+        inv.name.toLowerCase().includes(q) ||
+        inv.date.toLowerCase().includes(q) ||
+        (inv.data.details.invoiceNo || '').toLowerCase().includes(q) ||
+        (inv.data.sender.name || '').toLowerCase().includes(q)
     );
+  }, [savedInvoices, query]);
+
+  if (!isOpen) return null;
+
+  const handleLoad = (invoice: SavedInvoice) => {
+    onLoad(invoice.data);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-end print:hidden">
+      <div
+        className="absolute inset-0 bg-[#16132b]/35 backdrop-blur-xs"
+        onClick={onClose}
+      />
+
+      <div className="relative w-full max-w-md h-full flex flex-col bg-white border-l border-[#e5e0f4] shadow-2xl z-10">
+        {/* Header */}
+        <div className="p-5 border-b border-[#ece8f7] bg-white">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#6d28d9] text-white flex items-center justify-center shrink-0">
+                <FileText size={17} />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#16132b] leading-tight">
+                  Saved Bills
+                </h2>
+                <p className="text-xs text-[#766f94]">
+                  {savedInvoices.length} saved invoice{savedInvoices.length !== 1 ? 's' : ''}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={onClose}
+              className="p-2 rounded-lg border border-[#e5e0f4] bg-white text-[#4c4668] hover:bg-[#f5f3ff] hover:text-[#5b21b6] cursor-pointer transition-colors"
+              aria-label="Close saved bills"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {savedInvoices.length > 0 && (
+            <div className="relative mt-4">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#766f94] pointer-events-none"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search customer, bill no, or date..."
+                className="input-field !pl-9"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* List */}
+        <div className="flex-1 overflow-auto p-4 space-y-3 bg-[#f6f5fb]">
+          {savedInvoices.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-64 text-center px-6">
+              <div className="w-14 h-14 rounded-2xl bg-[#ede9fe] text-[#6d28d9] flex items-center justify-center mb-3">
+                <FileText size={26} />
+              </div>
+              <p className="text-sm font-semibold text-[#16132b]">No saved bills yet</p>
+              <p className="text-xs text-[#766f94] mt-1">
+                Create an invoice and click Save Bill to store a copy locally.
+              </p>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-12 text-sm text-[#766f94]">
+              No bills match &ldquo;{query}&rdquo;.
+            </div>
+          ) : (
+            filtered.map((invoice) => {
+              const isConfirming = confirmDeleteId === invoice.id;
+              return (
+                <div
+                  key={invoice.id}
+                  className="bg-white border border-[#e5e0f4] hover:border-[#c4b5fd] rounded-xl p-4 transition-all shadow-2xs"
+                >
+                  <div className="flex justify-between items-start gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#16132b] truncate">
+                        {invoice.name}
+                      </div>
+                      <div className="text-[11.5px] text-[#766f94] mt-0.5 flex flex-wrap gap-x-2">
+                        {invoice.data.details.invoiceNo && (
+                          <span className="font-semibold text-[#5b21b6]">
+                            #{invoice.data.details.invoiceNo}
+                          </span>
+                        )}
+                        <span>{invoice.data.sender.name}</span>
+                      </div>
+                      <div className="text-[11px] text-[#9b95b3] mt-1">
+                        Saved {new Date(invoice.savedAt).toLocaleString()}
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="text-base font-bold text-[#5b21b6] tabular-nums">
+                        ₹{invoice.amount.toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[11px] text-[#766f94] mt-0.5">{invoice.date}</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-3.5 pt-3 border-t border-[#f1edf9]">
+                    <button
+                      onClick={() => handleLoad(invoice)}
+                      className="btn-soft flex-1 !py-2"
+                    >
+                      <RotateCcw size={13} />
+                      Load into Editor
+                    </button>
+
+                    {isConfirming ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            onDelete(invoice.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="btn-danger !py-2 !px-2.5 !text-xs"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="btn-secondary !py-2 !px-2.5 !text-xs"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(invoice.id)}
+                        className="btn-danger !py-2 !px-2.5"
+                        aria-label="Delete invoice"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
 };
