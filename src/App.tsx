@@ -360,16 +360,18 @@ function App() {
   };
 
   const handleSave = async () => {
-    const { error } = await saveInvoice(data, taxType);
+    const { error } = await saveInvoice(data, taxType, activeProfile);
     if (error) {
       setToast({ type: 'error', title: `Could not save to Supabase: ${error}` });
       return;
     }
     setToast({
       type: 'success',
-      title: `Invoice ${data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''}saved${
-        user ? ' to Supabase' : ' locally'
-      }.`,
+      title: user
+        ? `Invoice ${data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''}saved to Supabase.`
+        : `Invoice ${
+            data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''
+          }saved locally. Sign in via Cloud Sync to sync to Supabase.`,
     });
   };
 

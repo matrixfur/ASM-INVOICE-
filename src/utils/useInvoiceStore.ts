@@ -124,7 +124,8 @@ export const useInvoiceStore = (user?: User | null) => {
 
   const saveInvoice = async (
     data: InvoiceData,
-    taxType: 'local' | 'igst' = 'local'
+    taxType: 'local' | 'igst' = 'local',
+    activeProfile?: 'interiors' | 'traders'
   ): Promise<{ error: string | null }> => {
     const totalAmount = data.items.reduce((sum, item) => {
       const amount = item.qty * item.rate;
@@ -139,7 +140,8 @@ export const useInvoiceStore = (user?: User | null) => {
 
     if (supabase && user) {
       const businessProfile =
-        data.sender.gstin === BUSINESS_PROFILES.traders.gstin ? 'traders' : 'interiors';
+        activeProfile ??
+        (data.sender.gstin === BUSINESS_PROFILES.traders.gstin ? 'traders' : 'interiors');
 
       const { data: inserted, error } = await supabase
         .from('invoices')
