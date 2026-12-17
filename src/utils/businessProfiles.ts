@@ -27,6 +27,6 @@ export const BUSINESS_PROFILES: Record<BusinessProfile, BusinessProfileInfo> = {
     subtitle: 'Trading & Distribution',
     address: 'SF NO 5/68 PODANUR MAIN ROAD\nKURICHI PIRIVU ATHUPALAM\nCoimbatore - 641008',
     gstin: '33BPKPA1462C1ZK',
-    phone: '',
+    phone: '7092983982, 7092983986',
   },
 };

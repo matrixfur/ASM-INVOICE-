@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import type { InvoiceData, InvoiceItem, InvoiceParty, InvoiceDetails, Product } from '../types';
 import {
   Plus,
   Trash2,
   Package,
   Building2,
-  User,
+  User as UserIcon,
   FileSpreadsheet,
   Truck,
   ChevronDown,
   ChevronUp,
+  Save,
 } from 'lucide-react';
 import { ProductManager } from './ProductManager';
 import { useProductStore } from '../utils/useProductStore';
@@ -24,6 +26,8 @@ interface InvoiceFormProps {
   data: InvoiceData;
   onChange: (data: InvoiceData) => void;
   taxType: 'local' | 'igst';
+  user?: User | null;
+  onSaveSenderDefaults?: (sender: InvoiceParty) => Promise<void> | void;
 }
 
 const createId = () =>
@@ -31,10 +35,16 @@ const createId = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxType }) => {
+export const InvoiceForm: React.FC<InvoiceFormProps> = ({
+  data,
+  onChange,
+  taxType,
+  user,
+  onSaveSenderDefaults,
+}) => {
   const [isProductManagerOpen, setIsProductManagerOpen] = useState(false);
   const [showSenderEditor, setShowSenderEditor] = useState(false);
-  const { products } = useProductStore();
+  const { products } = useProductStore(user);
 
   const handleSenderChange = (field: keyof InvoiceParty | string, value: string) => {
     onChange({ ...data, sender: { ...data.sender, [field]: value } });
@@ -116,13 +126,14 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
         isOpen={isProductManagerOpen}
         onClose={() => setIsProductManagerOpen(false)}
         onSelect={handleProductSelectFromManager}
+        user={user}
       />
 
       {/* 1. Party Details */}
       <section className="card p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#ece8f7]">
           <div className="flex items-center gap-2">
-            <User size={16} className="text-[#6d28d9]" />
+            <UserIcon size={16} className="text-[#6d28d9]" />
             <h3 className="section-label">Customer &amp; Supplier Details</h3>
           </div>
           <button
@@ -156,7 +167,19 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({ data, onChange, taxTyp
           </div>
         ) : (
           <div className="card-subtle p-3.5 space-y-3">
-            <div className="section-label">From (Supplier)</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="section-label">From (Supplier)</div>
+              {onSaveSenderDefaults && (
+                <button
+                  type="button"
+                  onClick={() => onSaveSenderDefaults(data.sender)}
+                  className="btn-soft !py-1 !px-2.5 !text-[11px]"
+                >
+                  <Save size={12} />
+                  Save as Default Profile
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="field-label">Supplier Name</label>

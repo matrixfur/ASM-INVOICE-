@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { useProductStore } from '../utils/useProductStore';
 import { X, Plus, Trash2, Edit2, Save, Package, Search, Check } from 'lucide-react';
 import type { Product } from '../types';
@@ -7,10 +8,16 @@ interface ProductManagerProps {
   isOpen: boolean;
   onClose: () => void;
   onSelect?: (product: Product) => void;
+  user?: User | null;
 }
 
-export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose, onSelect }) => {
-  const { products, addProduct, updateProduct, deleteProduct } = useProductStore();
+export const ProductManager: React.FC<ProductManagerProps> = ({
+  isOpen,
+  onClose,
+  onSelect,
+  user,
+}) => {
+  const { products, addProduct, updateProduct, deleteProduct } = useProductStore(user);
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -61,7 +68,7 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
     setEditingId(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = {
       ...formData,
@@ -71,9 +78,9 @@ export const ProductManager: React.FC<ProductManagerProps> = ({ isOpen, onClose,
     };
     if (!cleaned.description) return;
     if (editingId) {
-      updateProduct(editingId, cleaned);
+      await updateProduct(editingId, cleaned);
     } else {
-      addProduct(cleaned);
+      await addProduct(cleaned);
     }
     resetForm();
   };

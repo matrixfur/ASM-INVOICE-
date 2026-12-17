@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { InvoiceData } from './types';
+import type { InvoiceData, InvoiceParty } from './types';
 import { InvoiceForm } from './components/InvoiceForm';
 import { InvoicePreview } from './components/InvoicePreview';
 import { A4Frame } from './components/A4Frame';
 import { InvoiceHistory } from './components/InvoiceHistory';
 import { WelcomePage } from './components/WelcomePage';
 import { ProductManager } from './components/ProductManager';
+import { AuthModal } from './components/AuthModal';
 import {
   Printer,
   FolderOpen,
@@ -22,14 +23,25 @@ import {
   RotateCcw,
   AlertCircle,
   CheckCircle2,
+  Cloud,
 } from 'lucide-react';
 import { useInvoiceStore } from './utils/useInvoiceStore';
 import { useProductStore } from './utils/useProductStore';
+import { useSupabaseAuth } from './utils/useSupabaseAuth';
+import { useBusinessProfilesStore } from './utils/useBusinessProfilesStore';
 import { calculateTotalAmount } from './utils/calculations';
-import { BUSINESS_PROFILES, type BusinessProfile } from './utils/businessProfiles';
+import {
+  BUSINESS_PROFILES,
+  type BusinessProfile,
+  type BusinessProfileInfo,
+} from './utils/businessProfiles';
+import { isSupabaseConfigured } from './lib/supabase';
 
-const makeInitialData = (profile: BusinessProfile): InvoiceData => {
-  const { name, address, gstin, phone } = BUSINESS_PROFILES[profile];
+const makeInitialData = (
+  profile: BusinessProfile,
+  profiles: Record<BusinessProfile, BusinessProfileInfo> = BUSINESS_PROFILES
+): InvoiceData => {
+  const { name, address, gstin, phone } = profiles[profile];
   return {
     sender: { name, address, gstin, phone },
     receiver: { name: '', address: '', gstin: '' },
@@ -61,34 +73,40 @@ interface ToastState {
 
 interface SidebarContentProps {
   activeProfile: BusinessProfile;
+  profiles: Record<BusinessProfile, BusinessProfileInfo>;
   currentView: 'welcome' | 'create';
   taxType: 'local' | 'igst';
   savedCount: number;
   productsCount: number;
+  userEmail: string | null;
   onGoHome: () => void;
   onSelectBusiness: (profile: BusinessProfile) => void;
   onCreateLocal: () => void;
   onCreateIGST: () => void;
   onOpenHistory: () => void;
   onOpenCatalog: () => void;
+  onOpenAuth: () => void;
   onCloseMobile: () => void;
 }
 
 const SidebarContent = ({
   activeProfile,
+  profiles,
   currentView,
   taxType,
   savedCount,
   productsCount,
+  userEmail,
   onGoHome,
   onSelectBusiness,
   onCreateLocal,
   onCreateIGST,
   onOpenHistory,
   onOpenCatalog,
+  onOpenAuth,
   onCloseMobile,
 }: SidebarContentProps) => {
-  const currentBiz = BUSINESS_PROFILES[activeProfile];
+  const currentBiz = profiles[activeProfile];
 
   return (
     <div className="flex flex-col h-full">
@@ -124,7 +142,7 @@ const SidebarContent = ({
         <div className="section-label px-1 mb-2.5">Business Profile</div>
         <div className="space-y-2">
           {(['interiors', 'traders'] as BusinessProfile[]).map((key) => {
-            const biz = BUSINESS_PROFILES[key];
+            const biz = profiles[key];
             const isActive = activeProfile === key;
             return (
               <button
@@ -221,33 +239,59 @@ const SidebarContent = ({
         </button>
       </nav>
 
-      {/* Active Business Summary Footer */}
-      <div className="p-4 border-t border-[#ece8f7] bg-[#faf9fe]">
-        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#766f94]">
-          Active GSTIN
+      {/* Cloud Sync & Active GSTIN Footer */}
+      <div className="p-4 border-t border-[#ece8f7] bg-[#faf9fe] space-y-3">
+        {isSupabaseConfigured && (
+          <button
+            onClick={onOpenAuth}
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left cursor-pointer transition-all ${
+              userEmail
+                ? 'bg-[#ecfdf5] border-[#a7f3d0] text-[#065f46]'
+                : 'bg-white border-[#ddd6fe] text-[#5b21b6] hover:bg-[#f5f3ff]'
+            }`}
+          >
+            <Cloud size={15} className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11.5px] font-bold leading-tight">
+                {userEmail ? 'Supabase Synced' : 'Enable Cloud Sync'}
+              </div>
+              <div className="text-[10px] opacity-80 truncate">
+                {userEmail ?? 'Sign in to sync across devices'}
+              </div>
+            </div>
+          </button>
+        )}
+
+        <div>
+          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#766f94]">
+            Active GSTIN
+          </div>
+          <div className="text-[12.5px] font-bold text-[#4c1d95] mt-0.5 font-mono tracking-wide">
+            {currentBiz.gstin}
+          </div>
+          <div className="text-[11px] text-[#766f94] mt-0.5 truncate">{currentBiz.subtitle}</div>
         </div>
-        <div className="text-[12.5px] font-bold text-[#4c1d95] mt-0.5 font-mono tracking-wide">
-          {currentBiz.gstin}
-        </div>
-        <div className="text-[11px] text-[#766f94] mt-0.5 truncate">{currentBiz.subtitle}</div>
       </div>
     </div>
   );
 };
 
 function App() {
+  const { user, signIn, signUp, signOut } = useSupabaseAuth();
+  const { profiles, updateProfile } = useBusinessProfilesStore(user);
+  const { savedInvoices, saveInvoice, deleteInvoice } = useInvoiceStore(user);
+  const { products } = useProductStore(user);
+
   const [activeProfile, setActiveProfile] = useState<BusinessProfile>('interiors');
-  const [data, setData] = useState<InvoiceData>(() => makeInitialData('interiors'));
+  const [data, setData] = useState<InvoiceData>(() => makeInitialData('interiors', profiles));
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [taxType, setTaxType] = useState<'local' | 'igst'>('local');
   const [currentView, setCurrentView] = useState<'welcome' | 'create'>('welcome');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
   const [toast, setToast] = useState<ToastState | null>(null);
-
-  const { savedInvoices, saveInvoice, deleteInvoice } = useInvoiceStore();
-  const { products } = useProductStore();
 
   useEffect(() => {
     if (!toast || toast.type !== 'success') return;
@@ -258,11 +302,11 @@ function App() {
   const handleSelectBusiness = (profile: BusinessProfile) => {
     setActiveProfile(profile);
     setData((prev) => {
-      const { name, address, gstin, phone } = BUSINESS_PROFILES[profile];
+      const { name, address, gstin, phone } = profiles[profile];
       if (currentView === 'create') {
         return { ...prev, sender: { name, address, gstin, phone } };
       }
-      return makeInitialData(profile);
+      return makeInitialData(profile, profiles);
     });
     setMobileSidebarOpen(false);
   };
@@ -290,7 +334,7 @@ function App() {
   };
 
   const handleResetDraft = () => {
-    setData(makeInitialData(activeProfile));
+    setData(makeInitialData(activeProfile, profiles));
     setToast({ type: 'success', title: 'Started a fresh invoice draft.' });
   };
 
@@ -315,11 +359,34 @@ function App() {
     window.print();
   };
 
-  const handleSave = () => {
-    saveInvoice(data, taxType);
+  const handleSave = async () => {
+    const { error } = await saveInvoice(data, taxType);
+    if (error) {
+      setToast({ type: 'error', title: `Could not save to Supabase: ${error}` });
+      return;
+    }
     setToast({
       type: 'success',
-      title: `Invoice ${data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''}saved to Saved Bills.`,
+      title: `Invoice ${data.details.invoiceNo ? `#${data.details.invoiceNo} ` : ''}saved${
+        user ? ' to Supabase' : ' locally'
+      }.`,
+    });
+  };
+
+  const handleSaveSenderDefaults = async (sender: InvoiceParty) => {
+    const { error } = await updateProfile(activeProfile, {
+      name: sender.name.trim() || profiles[activeProfile].name,
+      address: sender.address,
+      gstin: sender.gstin.trim(),
+      phone: sender.phone?.trim() ?? '',
+    });
+    if (error) {
+      setToast({ type: 'error', title: `Failed to save default profile: ${error}` });
+      return;
+    }
+    setToast({
+      type: 'success',
+      title: `Saved default contact & profile for ${profiles[activeProfile].name}.`,
     });
   };
 
@@ -328,7 +395,7 @@ function App() {
     if (loaded.taxType === 'local' || loaded.taxType === 'igst') {
       setTaxType(loaded.taxType);
     }
-    const matchesTraders = loaded.sender.gstin === BUSINESS_PROFILES.traders.gstin;
+    const matchesTraders = loaded.sender.gstin === profiles.traders.gstin;
     setActiveProfile(matchesTraders ? 'traders' : 'interiors');
     setCurrentView('create');
     setMobileTab('form');
@@ -336,14 +403,16 @@ function App() {
   };
 
   const netAmount = Math.round(calculateTotalAmount(data.items));
-  const currentBiz = BUSINESS_PROFILES[activeProfile];
+  const currentBiz = profiles[activeProfile];
 
   const sidebarProps: SidebarContentProps = {
     activeProfile,
+    profiles,
     currentView,
     taxType,
     savedCount: savedInvoices.length,
     productsCount: products.length,
+    userEmail: user?.email ?? null,
     onGoHome: handleGoHome,
     onSelectBusiness: handleSelectBusiness,
     onCreateLocal: handleCreateLocal,
@@ -354,6 +423,10 @@ function App() {
     },
     onOpenCatalog: () => {
       setIsCatalogOpen(true);
+      setMobileSidebarOpen(false);
+    },
+    onOpenAuth: () => {
+      setIsAuthOpen(true);
       setMobileSidebarOpen(false);
     },
     onCloseMobile: () => setMobileSidebarOpen(false),
@@ -437,11 +510,15 @@ function App() {
                 ASM INVOICE
               </div>
               <button
-                onClick={() => setIsHistoryOpen(true)}
-                className="p-2 rounded-lg border border-[#e5e0f4] bg-[#faf9fe] text-[#6d28d9] cursor-pointer"
-                aria-label="Open saved bills"
+                onClick={() => (isSupabaseConfigured ? setIsAuthOpen(true) : setIsHistoryOpen(true))}
+                className={`p-2 rounded-lg border cursor-pointer ${
+                  user
+                    ? 'border-[#a7f3d0] bg-[#ecfdf5] text-[#059669]'
+                    : 'border-[#e5e0f4] bg-[#faf9fe] text-[#6d28d9]'
+                }`}
+                aria-label={isSupabaseConfigured ? 'Cloud Sync' : 'Open saved bills'}
               >
-                <FolderOpen size={18} />
+                {isSupabaseConfigured ? <Cloud size={18} /> : <FolderOpen size={18} />}
               </button>
             </header>
 
@@ -453,6 +530,7 @@ function App() {
               onSelectBusiness={handleSelectBusiness}
               onLoadInvoice={handleLoadInvoice}
               activeProfile={activeProfile}
+              profiles={profiles}
               savedInvoices={savedInvoices}
               productsCount={products.length}
             />
@@ -511,6 +589,21 @@ function App() {
                   </span>
                 </div>
 
+                {isSupabaseConfigured && (
+                  <button
+                    onClick={() => setIsAuthOpen(true)}
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      user
+                        ? 'bg-[#ecfdf5] border-[#a7f3d0] text-[#065f46]'
+                        : 'bg-white border-[#e5e0f4] text-[#6d28d9] hover:bg-[#f5f3ff]'
+                    }`}
+                    title={user ? `Synced as ${user.email}` : 'Sign in to Supabase Cloud Sync'}
+                  >
+                    <Cloud size={13} />
+                    <span className="hidden md:inline">{user ? 'Synced' : 'Cloud Sync'}</span>
+                  </button>
+                )}
+
                 <button
                   onClick={handleResetDraft}
                   className="btn-secondary !px-2.5 sm:!px-3 !py-1.5 !text-xs"
@@ -521,7 +614,7 @@ function App() {
                 </button>
 
                 <button
-                  onClick={handleSave}
+                  onClick={() => void handleSave()}
                   className="btn-success !px-2.5 sm:!px-3.5 !py-1.5 !text-xs"
                 >
                   <Save size={14} />
@@ -581,7 +674,13 @@ function App() {
               {/* Desktop Split View */}
               <div className="hidden lg:grid lg:grid-cols-12 gap-5 p-5 max-w-[1680px] mx-auto print:hidden">
                 <div className="lg:col-span-6 xl:col-span-6 pb-8">
-                  <InvoiceForm data={data} onChange={setData} taxType={taxType} />
+                  <InvoiceForm
+                    data={data}
+                    onChange={setData}
+                    taxType={taxType}
+                    user={user}
+                    onSaveSenderDefaults={handleSaveSenderDefaults}
+                  />
                 </div>
 
                 <div className="lg:col-span-6 xl:col-span-6">
@@ -605,7 +704,13 @@ function App() {
               <div className="lg:hidden p-3 pb-8 print:hidden">
                 {mobileTab === 'form' ? (
                   <>
-                    <InvoiceForm data={data} onChange={setData} taxType={taxType} />
+                    <InvoiceForm
+                      data={data}
+                      onChange={setData}
+                      taxType={taxType}
+                      user={user}
+                      onSaveSenderDefaults={handleSaveSenderDefaults}
+                    />
                     <button
                       onClick={() => setMobileTab('preview')}
                       className="w-full mt-4 btn-primary !py-3.5 !text-sm !rounded-xl"
@@ -681,10 +786,28 @@ function App() {
         onClose={() => setIsHistoryOpen(false)}
         onLoad={handleLoadInvoice}
         savedInvoices={savedInvoices}
-        onDelete={deleteInvoice}
+        onDelete={async (id) => {
+          const { error } = await deleteInvoice(id);
+          if (error) {
+            setToast({ type: 'error', title: `Could not delete bill: ${error}` });
+          }
+        }}
       />
 
-      <ProductManager isOpen={isCatalogOpen} onClose={() => setIsCatalogOpen(false)} />
+      <ProductManager
+        isOpen={isCatalogOpen}
+        onClose={() => setIsCatalogOpen(false)}
+        user={user}
+      />
+
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        user={user}
+        onSignIn={signIn}
+        onSignUp={signUp}
+        onSignOut={signOut}
+      />
     </div>
   );
 }

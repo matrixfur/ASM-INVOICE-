@@ -10,7 +10,7 @@ import {
   ReceiptText,
   ShieldCheck,
 } from 'lucide-react';
-import { BUSINESS_PROFILES, type BusinessProfile } from '../utils/businessProfiles';
+import { type BusinessProfile, type BusinessProfileInfo } from '../utils/businessProfiles';
 import type { SavedInvoice } from '../utils/useInvoiceStore';
 import type { InvoiceData } from '../types';
 
@@ -22,6 +22,7 @@ interface WelcomePageProps {
   onSelectBusiness: (profile: BusinessProfile) => void;
   onLoadInvoice: (data: InvoiceData) => void;
   activeProfile: BusinessProfile;
+  profiles: Record<BusinessProfile, BusinessProfileInfo>;
   savedInvoices: SavedInvoice[];
   productsCount: number;
 }
@@ -34,10 +35,11 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
   onSelectBusiness,
   onLoadInvoice,
   activeProfile,
+  profiles,
   savedInvoices,
   productsCount,
 }) => {
-  const activeBiz = BUSINESS_PROFILES[activeProfile];
+  const activeBiz = profiles[activeProfile];
   const recentInvoices = savedInvoices.slice(0, 3);
 
   return (
@@ -94,7 +96,7 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({
             <div className="section-label mb-2.5">Switch Business Profile</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['interiors', 'traders'] as BusinessProfile[]).map((key) => {
-                const biz = BUSINESS_PROFILES[key];
+                const biz = profiles[key];
                 const isActive = activeProfile === key;
                 return (
                   <button
