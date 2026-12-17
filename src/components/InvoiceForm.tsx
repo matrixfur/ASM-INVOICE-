@@ -238,7 +238,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
             <label className="field-label">Customer GSTIN</label>
             <input
               className="input-field font-mono uppercase"
-              placeholder="e.g., 33AAAAA0000A1Z5"
+              placeholder="URP or 33AAAAA0000A1Z5"
               value={data.receiver.gstin}
               onChange={(e) => handleReceiverChange('gstin', e.target.value)}
             />

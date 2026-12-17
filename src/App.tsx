@@ -44,7 +44,7 @@ const makeInitialData = (
   const { name, address, gstin, phone } = profiles[profile];
   return {
     sender: { name, address, gstin, phone },
-    receiver: { name: '', address: '', gstin: '' },
+    receiver: { name: '', address: '', gstin: 'URP' },
     details: {
       invoiceNo: '',
       date: new Date().toISOString().split('T')[0],
